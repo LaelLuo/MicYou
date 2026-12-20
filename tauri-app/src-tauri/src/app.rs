@@ -110,6 +110,23 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     let recovery = handle.state::<ServerState>().downlink.clone();
     tauri::async_runtime::spawn(async move { recovery.recover_route().await });
 
+    // Checking plugin updates hits the network, so it runs once in the
+    // background instead of delaying startup. The result is cached by
+    // `PluginHost` and the plugin page reads it without another round-trip.
+    let plugin_host = app.state::<ServerState>().plugins.clone();
+    std::thread::spawn(move || {
+        std::thread::sleep(std::time::Duration::from_secs(2));
+        match plugin_host.check_updates() {
+            Ok(updates) if updates.is_empty() => {
+                log::info!("[plugins] startup update check: everything up to date");
+            }
+            Ok(updates) => {
+                log::info!("[plugins] startup update check: {} update(s) available", updates.len());
+            }
+            Err(e) => log::warn!("[plugins] startup update check failed: {e}"),
+        }
+    });
+
     match mode_lock::acquire(RunMode::Gui) {
         Ok(()) => log::info!(target: "mode", "GUI mode lock acquired"),
         Err(e) => log::warn!(target: "mode", "GUI mode lock not acquired: {e}"),
@@ -224,6 +241,8 @@ pub fn run() {
             commands::audio::check_pipewire,
             commands::audio::check_vbcable,
             commands::audio::install_vbcable,
+            commands::audio::check_steam_audio,
+            commands::audio::install_steam_audio,
             commands::audio::check_blackhole,
             commands::audio::set_blackhole_as_input,
             commands::audio::restore_input_device,
@@ -252,6 +271,7 @@ pub fn run() {
             commands::about::get_log_path,
             commands::about::get_log_content,
             commands::about::open_log_dir,
+            commands::about::take_onboarding_reset,
             commands::plugins::list_plugins,
             commands::plugins::set_plugin_enabled,
             commands::plugins::uninstall_plugin,
@@ -265,6 +285,7 @@ pub fn run() {
             commands::plugins::install_plugin_from_url,
             commands::plugins::cancel_plugin_download,
             commands::plugins::check_plugin_updates,
+            commands::plugins::get_cached_plugin_updates,
             commands::plugins::get_plugin_panel_icons,
             commands::plugins::get_app_locale,
             commands::plugins::update_plugin,
@@ -278,8 +299,8 @@ pub fn run() {
         .run({
             let exiting = Arc::new(AtomicBool::new(false));
             let finished = Arc::new(AtomicBool::new(false));
-            move |app, event| {
-                if let tauri::RunEvent::ExitRequested { ref api, code, .. } = event {
+            move |app, event| match event {
+                tauri::RunEvent::ExitRequested { ref api, code, .. } => {
                     if !finished.load(Ordering::Acquire) {
                         api.prevent_exit();
                         if !exiting.swap(true, Ordering::AcqRel) {
@@ -297,11 +318,21 @@ pub fn run() {
                         }
                     }
                 }
-                if let tauri::RunEvent::Exit = event {
+                #[cfg(target_os = "macos")]
+                tauri::RunEvent::Reopen {
+                    has_visible_windows: false,
+                    ..
+                } => {
+                    if let Err(error) = app.emit("macos-dock-reopen", ()) {
+                        log::warn!(target: "window", "failed to notify frontend after Dock reopen: {error}");
+                    }
+                }
+                tauri::RunEvent::Exit => {
                     if let Some(state) = app.try_state::<ServerState>() {
                         service::close_output_device(&state);
                     }
                 }
+                _ => {}
             }
         });
 }

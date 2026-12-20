@@ -12,7 +12,7 @@ async function openHifiDownload() {
 }
 
 // The platform's virtual microphone: BlackHole on macOS, PipeWire on Linux,
-// VB-CABLE on Windows.
+// Valve's Steam Streaming Microphone on Windows.
 const {
   hasBlackHole,
   blackholeStatus,

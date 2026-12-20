@@ -10,7 +10,7 @@
   <a href="https://hellogithub.com/repository/LanRhyme/MicYou" target="_blank"><img src="https://abroad.hellogithub.com/v1/widgets/recommend.svg?rid=14f1a7bc70dc4b3daa2b4668200286e3&claim_uid=9B3umTywnclH56q&theme=neutral" alt="Featured｜HelloGitHub" style="width: 250px; height: 54px;" width="250" height="54" /></a>
  <a href="https://trendshift.io/repositories/25451" target="_blank"><img src="https://trendshift.io/api/badge/repositories/25451" alt="LanRhyme%2FMicYou | Trendshift" style="width: 250px; height: 55px;" width="250" height="55"/></a>
 
-  <b>简体中文</b> | <a href="./README_zh-tw.md">繁體中文</a> | <a href="./README.md">English</a>
+  <b>简体中文</b> | <a href="./README_zh-tw.md">繁體中文</a> | <a href="./README.md">English</a> | <a href="./README_ja.md">日本語</a>
 
   <a href="https://aur.archlinux.org/packages/micyou-bin"><img alt="AUR Version" src="https://img.shields.io/aur/version/micyou-bin?logo=archlinux&label=micyou-bin"></a>
   <a href="https://qm.qq.com/q/V16hPpWPKO"><img alt="QQ" src="https://img.shields.io/badge/QQ-995452107-12B7F5?style=flat&logo=qq&logoColor=white"></a>
@@ -32,10 +32,13 @@
 - 桌面端支持 Windows、Linux 和 macOS，并提供完整 GUI、低占用 CLI 与交互式 TUI 仪表盘
 - 可配置包含 AI 与传统降噪、声学回声消除 (AEC)、去混响、均衡器、放大、自动增益控制 (AGC) 和语音活动检测 (VAD) 的音频处理链
 - 可实时查看音量、比特率、延迟、抖动、丢包率和缓冲区状态，并随时静音或监听输入音频
-- 通过 Windows 的 VB-CABLE、Linux 的 PipeWire 或 macOS 的 BlackHole，将手机音频用于通话、游戏、直播与录音软件
+- 通过 Windows 的 Steam Streaming Microphone、Linux 的 PipeWire 或 macOS 的 BlackHole，将手机音频用于通话、游戏、直播与录音软件
+- Windows 安装包会一并安装 Valve 的 Steam Streaming Microphone 并配置为麦克风用途（双声道 48 kHz 32-bit PCM，与 MicYou 的双声道 48 kHz F32LE DSP 链对齐；采集增益 0 dB；禁用独占模式）。在 MicYou 输出设备与录音软件中均选择 **Steam Streaming Microphone**。
 - 支持 Material 3、深浅色主题、动态取色、自定义背景、桌面袖珍模式、系统托盘控制和多语言界面
 - 桌面端 GUI、CLI 与 TUI 共用连接、DSP、语言和主题配置
 - 支持插件扩展生态（Native 与 WASM 双运行时），内置应用内插件市场，支持自定义 DSP 节点、音效板与控制扩展
+- 手机端支持启动自动连接与意外断线自动重连，可配置重试次数、间隔和周期检查
+- 桌面端启动时在后台自动检查一次插件更新，结果显示在「设置 → 插件」中
 
 ## 软件截图
 

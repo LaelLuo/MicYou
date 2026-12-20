@@ -1,6 +1,6 @@
 #define MyAppName "MicYou"
 #ifndef MyAppVersion
-  #define MyAppVersion "2.1.3"
+  #define MyAppVersion "2.2.3-duplex.1"
 #endif
 #define MyAppPublisher "LanRhyme"
 #define MyAppURL "https://github.com/MicYou-Dev/MicYou"
@@ -19,9 +19,11 @@ AppUpdatesURL={#MyAppURL}
 DefaultDirName={autopf}\{#MyAppName}
 DisableDirPage=no
 DisableProgramGroupPage=yes
-UsePreviousAppDir=yes
+; Always install for all users into Program Files: the firewall rules and the
+; Steam Streaming audio driver both need elevation, so a per-user install that
+; skips them is no longer offered. Do not inherit a previous per-user path.
+UsePreviousAppDir=no
 PrivilegesRequired=admin
-PrivilegesRequiredOverridesAllowed=dialog
 OutputBaseFilename={#MyAppName}_{#MyAppVersion}_x64-setup
 OutputDir=target\release\bundle\inno
 Compression=lzma2/max
@@ -34,36 +36,8 @@ UninstallDisplayIcon={app}\{#MyAppExeName}
 Name: "chinesesimplified"; MessagesFile: "compiler:Default.isl,SimpChinese.isl"
 Name: "english"; MessagesFile: "compiler:Default.isl"
 
-[Messages]
-; The firewall task is only offered in admin ("all users") install mode, so the
-; install-mode selection dialog nudges users toward that option by mentioning
-; the automatic Windows Firewall configuration.
-chinesesimplified.PrivilegesRequiredOverrideText1=%1 可以为所有用户安装（需要管理员权限，将自动配置 Windows 防火墙），或仅为当前用户安装。
-chinesesimplified.PrivilegesRequiredOverrideAllUsers=为所有用户安装（自动配置防火墙）(&A)
-chinesesimplified.PrivilegesRequiredOverrideAllUsersRecommended=为所有用户安装（推荐，自动配置防火墙）(&A)
-english.PrivilegesRequiredOverrideText1=%1 can be installed for all users (requires administrative privileges; Windows Firewall rules will be configured automatically), or for you only.
-english.PrivilegesRequiredOverrideAllUsers=Install for &all users (configures the Windows Firewall)
-english.PrivilegesRequiredOverrideAllUsersRecommended=Install for &all users (recommended; configures the Windows Firewall)
-chinesesimplified.PrivilegesRequiredOverrideCurrentUser=仅为当前用户安装（需手动配置防火墙）(&U)
-chinesesimplified.PrivilegesRequiredOverrideCurrentUserRecommended=仅为当前用户安装（需手动配置防火墙）(&U)
-english.PrivilegesRequiredOverrideCurrentUser=Install for &you only (requires manual firewall configuration)
-english.PrivilegesRequiredOverrideCurrentUserRecommended=Install for &you only (requires manual firewall configuration)
-
-[CustomMessages]
-chinesesimplified.NetworkGroupDescription=网络设置
-chinesesimplified.FirewallTaskDescription=放行 Windows 防火墙（推荐，允许 MicYou 通过防火墙接收来自 Android 设备的音频连接）
-english.NetworkGroupDescription=Network settings
-english.FirewallTaskDescription=Add Windows Firewall rules (recommended; allow MicYou to receive audio connections from Android devices through the firewall)
-
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
-; Checked by default, like the firewall component in the qBittorrent installer.
-; Only offered in admin install mode: managing firewall rules requires
-; elevation, and elevating separately at the end of a per-user install proved
-; unreliable in practice. Users choosing "current user only" are informed via
-; the [Messages] overrides above that the all-users mode configures the
-; firewall automatically.
-Name: "firewall"; Description: "{cm:FirewallTaskDescription}"; GroupDescription: "{cm:NetworkGroupDescription}"; Check: IsAdminInstallMode
 
 [Files]
 Source: "..\target\release\micyou.exe"; DestDir: "{app}"; Flags: ignoreversion
@@ -87,14 +61,11 @@ Filename: "{app}\{#MyAppExeName}"; Description: "{cm:LaunchProgram,{#StringChang
 // Windows Firewall handling, modeled after the qBittorrent installer
 // (nsisFirewallW::AddAuthorizedApplication on install /
 //  RemoveAuthorizedApplication on uninstall):
-//   - install (task "firewall", checked by default, admin install mode only):
-//     add inbound allow rules for the GUI, CLI and TUI executables; all three
-//     frontends can host the same server that Android devices connect to.
+//   - install: add inbound allow rules for the GUI, CLI and TUI executables;
+//     all three frontends can host the same server that Android devices
+//     connect to. The installer always runs elevated, so this is mandatory.
 //   - uninstall: remove those rules unconditionally (a delete for a
 //     non-existent rule is a harmless no-op).
-// Per-user (non-admin) installs do not touch the firewall; the install-mode
-// dialog text ([Messages] overrides) points users to the all-users option
-// which configures it automatically.
 // Inno Setup has no built-in firewall support, so netsh advfirewall is used.
 // Non-zero exit codes are ignored on purpose.
 
@@ -125,15 +96,176 @@ begin
   ExecNetsh('advfirewall firewall add rule name="{#MyAppName} TUI" dir=in action=allow enable=yes profile=any program="' + AppDir + '\{#MyTuiExeName}"');
 end;
 
+// Install Valve's Steam Streaming audio driver from the files bundled under
+// resources\steam-audio\x64. pnputil returns 3010 when a reboot is required,
+// which still means the package was staged successfully. A missing or failed
+// driver package must not abort the application install.
+// The installer is a 32-bit process: {sys} maps to SysWOW64, whose pnputil
+// cannot install the 64-bit Steam driver. Use Sysnative for the 64-bit tools
+// when it exists, and fall back for 32-bit Windows.
+function NativeSystemFile(const RelativePath: String): String;
+begin
+  Result := ExpandConstant('{win}\Sysnative\' + RelativePath);
+  if not FileExists(Result) then
+    Result := ExpandConstant('{sys}\' + RelativePath);
+end;
+
+procedure MarkSteamAudioPending;
+var
+  PendingDir: String;
+begin
+  PendingDir := ExpandConstant('{userappdata}\micyou');
+  ForceDirectories(PendingDir);
+  SaveStringToFile(PendingDir + '\steam_audio_pending',
+    'restart required to configure the Steam Streaming Microphone', False);
+end;
+
+procedure RemovePendingSteamAudioMarker;
+begin
+  DeleteFile(ExpandConstant('{userappdata}\micyou\steam_audio_pending'));
+end;
+
+// Per-user installs from before the all-users-only switch keep their uninstall
+// entry in HKCU, so Inno cannot see the old installation from HKLM and would
+// leave a second copy behind. Remove it first (silently, keeping user data).
+procedure RemovePreviousPerUserInstall;
+var
+  UninstallString: String;
+  ResultCode: Integer;
+begin
+  if RegQueryStringValue(HKCU,
+      'Software\Microsoft\Windows\CurrentVersion\Uninstall\{C8E6D8A6-3A1B-4E38-B76B-C9DB2A0058C0}_is1',
+      'UninstallString', UninstallString) then
+  begin
+    Log('Removing previous per-user installation: ' + UninstallString);
+    Exec(RemoveQuotes(UninstallString), '/VERYSILENT /NORESTART', '', SW_HIDE,
+      ewWaitUntilTerminated, ResultCode);
+  end;
+end;
+
+procedure InstallSteamAudioDriver;
+var
+  ResultCode: Integer;
+  Attempt: Integer;
+  DriverDir, MicInf, SpeakerInf, ConfigureLog: String;
+  RebootRequired: Boolean;
+begin
+  DriverDir := ExpandConstant('{app}\resources\steam-audio\x64');
+  MicInf := DriverDir + '\SteamStreamingMicrophone.inf';
+  SpeakerInf := DriverDir + '\SteamStreamingSpeakers.inf';
+  if not (FileExists(MicInf) and FileExists(SpeakerInf)) then
+  begin
+    Log('Steam Streaming audio driver files are missing; skipping driver install');
+    exit;
+  end;
+
+  RebootRequired := False;
+  Log('pnputil: ' + NativeSystemFile('pnputil.exe'));
+  if (not Exec(NativeSystemFile('pnputil.exe'),
+      '/add-driver "' + SpeakerInf + '" /install', '', SW_HIDE,
+      ewWaitUntilTerminated, ResultCode)) or
+     ((ResultCode <> 0) and (ResultCode <> 3010)) then
+    Log('Steam Streaming Speakers install failed with code ' + IntToStr(ResultCode))
+  else if ResultCode = 3010 then
+    RebootRequired := True;
+
+  if (not Exec(NativeSystemFile('pnputil.exe'),
+      '/add-driver "' + MicInf + '" /install', '', SW_HIDE,
+      ewWaitUntilTerminated, ResultCode)) or
+     ((ResultCode <> 0) and (ResultCode <> 3010)) then
+    Log('Steam Streaming Microphone install failed with code ' + IntToStr(ResultCode))
+  else if ResultCode = 3010 then
+    RebootRequired := True;
+
+  // Valve's driver defaults to an 8-channel render format, +30 dB capture gain
+  // and render/capture formats that can disagree. Rendering 8 channels makes
+  // the loopback decimate the signal (a 1 kHz tone arrives as 125 Hz), the
+  // capture boost clips every recording app, and a render/capture format
+  // mismatch makes the loopback produce extremely loud artifacts. A 24-bit
+  // packed endpoint is ambiguous because Windows mixes through a 32-bit
+  // container; use the unambiguous 32-bit container to match MicYou's stereo
+  // 48 kHz F32LE DSP chain. Set unity capture gain and disable exclusive mode,
+  // then cycle the audio endpoint builder; see
+  // resources/steam-audio/configure.ps1.
+  if RebootRequired then
+  begin
+    // The endpoints do not exist until the reboot; persist the pending state
+    // so the next MicYou setup run (which sees endpoint_ready() == false)
+    // executes configure.ps1 after the reboot.
+    MarkSteamAudioPending;
+    Log('Steam Streaming audio driver staged; endpoint configuration deferred until reboot');
+  end
+  else if FileExists(ExpandConstant('{app}\resources\steam-audio\configure.ps1')) then
+  begin
+    // Keep the script's output: without it a failed format/volume step is
+    // invisible in the silent install, which made driver bugs impossible to
+    // diagnose on user machines.
+    ConfigureLog := ExpandConstant('{userappdata}\micyou\steam-audio-configure.log');
+    ForceDirectories(ExtractFileDir(ConfigureLog));
+    Log('Steam Streaming Microphone configuration log: ' + ConfigureLog);
+    // Right after pnputil the endpoints are still being created, so the first
+    // format/volume pass can fail transiently. Retry instead of leaving the
+    // machine with an unconfigured virtual microphone.
+    Attempt := 1;
+    repeat
+      ResultCode := 1;
+      if Exec(ExpandConstant('{cmd}'),
+          '/C ""' + NativeSystemFile('WindowsPowerShell\v1.0\powershell.exe') +
+          '" -NoProfile -ExecutionPolicy Bypass -File "' +
+          ExpandConstant('{app}\resources\steam-audio\configure.ps1') + '" > "' +
+          ConfigureLog + '" 2>&1"',
+          '', SW_HIDE, ewWaitUntilTerminated, ResultCode) and (ResultCode = 0) then
+        Break;
+      Log('Steam Streaming Microphone format/volume configuration attempt ' +
+        IntToStr(Attempt) + ' failed with code ' + IntToStr(ResultCode));
+      if Attempt < 3 then
+        Sleep(5000);
+      Attempt := Attempt + 1;
+    until Attempt > 3;
+    if ResultCode <> 0 then
+      Log('Steam Streaming Microphone format/volume configuration failed after 3 attempts')
+    else
+      RemovePendingSteamAudioMarker;
+  end;
+end;
+
+// The app learns that the setup wizard has already been seen from a
+// localStorage flag. An overwrite upgrade must show the tutorial (and the
+// release notes it carries) again, but Inno cannot edit WebView2's LevelDB
+// store. Drop a marker next to the shared config instead; the desktop app
+// consumes it on startup and clears the flag itself.
+procedure MarkOnboardingReset;
+var
+  MarkerPath: String;
+begin
+  MarkerPath := ExpandConstant('{userappdata}\micyou\onboarding-reset');
+  ForceDirectories(ExtractFileDir(MarkerPath));
+  if SaveStringToFile(MarkerPath, '1', False) then
+    Log('Onboarding reset marker written: ' + MarkerPath)
+  else
+    Log('Failed to write onboarding reset marker: ' + MarkerPath);
+end;
+
 procedure CurStepChanged(CurStep: TSetupStep);
 begin
-  if (CurStep = ssPostInstall) and IsAdminInstallMode and
-     WizardIsTaskSelected('firewall') then
+  if CurStep = ssInstall then
+    RemovePreviousPerUserInstall;
+  if CurStep = ssPostInstall then
+  begin
+    // Both are mandatory: the installer requires administrator privileges for
+    // exactly these system-level steps.
+    InstallSteamAudioDriver;
     AddFirewallRules;
+    // Written for first installs too; the flag is simply absent then.
+    MarkOnboardingReset;
+  end;
 end;
 
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 begin
-  if (CurUninstallStep = usPostUninstall) and IsAdminInstallMode then
+  if CurUninstallStep = usPostUninstall then
     RemoveFirewallRules;
+  // The Steam Streaming audio driver is intentionally left in place: Steam and
+  // other applications may use it, and removing a shared driver on uninstall
+  // can break those applications.
 end;

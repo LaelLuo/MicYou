@@ -2,7 +2,7 @@
 
 ## Overview
 
-MicYou turns an Android phone into a PC microphone: the phone captures and streams audio, the desktop receives it and plays it into a virtual mic (VB-CABLE on Windows, BlackHole on macOS, PipeWire on Linux) or serves it to a browser over HTTPS
+MicYou turns an Android phone into a PC microphone: the phone captures and streams audio, the desktop receives it and plays it into a virtual mic (Steam Streaming Microphone on Windows, BlackHole on macOS, PipeWire on Linux) or serves it to a browser over HTTPS
 
 Two codebases share one wire protocol:
 
@@ -37,6 +37,7 @@ flowchart LR
 - `service/AudioService.kt`: foreground service, type `microphone` while streaming and `mediaPlayback` while idle; returns `START_NOT_STICKY` and never reschedules itself (exact alarms throw on Android 14+); swiping the app away stops streaming, removes the notification and stops the service
 - `service/MicYouTileService.kt`: Quick Settings tile that starts and stops streaming
 - Settings live in SharedPreferences (`android_mic_prefs`), not DataStore, modelled as enums in `audio/AudioSettings.kt`; wire constants live in `util/Constants.kt` and `network/Protocol.kt`
+- `AudioStreamViewModel` owns the connection policy: `auto_start` connects once the microphone permission is granted at launch, and `auto_reconnect` retries an unexpected disconnect `reconnect_retry_count` times every `reconnect_interval_seconds`, then repeats the burst every `reconnect_periodic_minutes` (0 = off). An explicit stop or a manual connect cancels the retry loop; retries stay silent and only the final failure opens the error dialog
 - Haze is reached only through `ui/compose/haze/HazeBridge.kt`, which exists twice: `src/normal` maps onto Haze 2 `hazeBlur`, `src/compat` draws a plain background
 
 ### api21 compat build
@@ -54,7 +55,7 @@ Workspace crates under `tauri-app/crates/`:
 |---|---|
 | `micyou-protocol` | prost wire format and magic constants |
 | `micyou-infer` | zero-dependency pure-Rust VM for the statically compiled MCYI model blobs (PureVox6 / AEC7); replaces ort/ONNX Runtime, see `docs/pure-rust-inference.md` |
-| `micyou-core` | everything server-side, no Tauri dependency: `server/` (state, lifecycle, service, audio pipeline, output), `transport/` (tcp, udp, web, jitter buffer, opus, session, net_bind), `plugins/`, `platform/` (adb, pipewire, vbcable, blackhole, accent, firewall, terminal), `config`, `settings`, `events`, `host`, `modes`, `mode_lock` |
+| `micyou-core` | everything server-side, no Tauri dependency: `server/` (state, lifecycle, service, audio pipeline, output), `transport/` (tcp, udp, web, jitter buffer, opus, session, net_bind), `plugins/`, `platform/` (adb, pipewire, steam_audio, vbcable, blackhole, accent, firewall, terminal), `config`, `settings`, `events`, `host`, `modes`, `mode_lock` |
 | `micyou-audio` | cpal output engine, DSP chain (native PureVox6/AEC7 models embedded via `micyou-infer`, RNNoise noise suppression), loopback capture |
 | `micyou-plugin` | plugin runtime: manifest, WASM sandbox (wasmi with fuel limits), native C ABI (libloading), bus, DSP hook |
 | `micyou-cli`, `micyou-tui` | headless frontends on `micyou-core`, no Tauri in their dependency tree; bundled into the GUI as Tauri sidecars (`externalBin`) by `prepare-sidecars.js` |
@@ -64,11 +65,13 @@ Workspace crates under `tauri-app/crates/`:
 Data path:
 
 - `transport::udp` validates datagrams into an `mpsc(128)` channel
-- `server::audio_pipeline` runs on its own thread: the jitter buffer reorders and FEC-recovers, the prebuffer is sized in time (100 ms), PCM is decoded (16/8/float/24-bit, non-finite samples zeroed), then the DSP chain runs with AEC pinned first
+- `server::audio_pipeline` runs on its own thread: the jitter buffer reorders and FEC-recovers, the prebuffer is sized in time (100 ms), PCM is decoded (16/8/float/24-bit, non-finite samples zeroed), then the DSP chain runs in the order stored in `settings.json` — AEC is an ordinary, movable stage, not a pinned first node
 - `server::output` owns the cpal device on a dedicated `micyou-output` thread fed by a channel; queued latency is published through an atomic, and shutdown waits up to 1 s for the thread
 - The AEC far-end reference is captured per platform inside `micyou-audio` only: WASAPI render loopback on Windows, the PipeWire sink monitor on Linux, and on macOS a Core Audio process tap (`macos_tap.rs`, `AudioHardwareCreateProcessTap`, 14.2+) that falls back to the BlackHole cpal capture on older systems. `aec.rs` owns the failure codes and `aec_reference_availability()`, the single answer the GUI, CLI and TUI all read; keep platform policy out of `micyou-core`
 - `macos_tap.rs` resolves Core Audio with `dlopen`/`dlsym` so the binary still loads where the symbol is absent, and needs `NSAudioCaptureUsageDescription` in `Info.plist` - without it macOS returns silence instead of failing. It re-reads the tap rate while running, so switching the output device cannot leave a stale resampling ratio
 - Plugin DSP nodes that fail 50 frames in a row are quarantined; non-finite plugin output is zeroed
+- Windows virtual microphone: the installer stages Valve's Steam Streaming Microphone/Speakers packages and then runs `src-tauri/resources/steam-audio/configure.ps1`, which sets both Microphone endpoints to stereo 48 kHz 32-bit (the unambiguous container that matches MicYou's stereo 48 kHz F32LE DSP chain; a 24-bit packed endpoint lets the engine pick 24-bit for one side and 32-bit for the other, which the driver's raw-byte ring misreads as an explosion), applies unity capture gain and disables exclusive mode; `settings::audio_devices` hides the playback-only sibling and shows the endpoint as "Steam Streaming Microphone"
+- The GUI runs one plugin update check in a background thread two seconds after startup; `PluginHost::cached_updates` stores the result and `get_cached_plugin_updates` feeds the plugin page, so startup never waits on the network
 
 Frontend integration:
 

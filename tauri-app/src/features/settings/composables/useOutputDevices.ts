@@ -74,7 +74,6 @@ async function fetchDevices() {
 export function useOutputDevices() {
   const { settings } = useAudioSettings();
 
-  // "auto" routes to the platform's virtual device when one is present.
   const isVirtualDeviceSelected = computed(() => {
     if (!settings.audioDevice || settings.audioDevice === 'auto') {
       if (isWindows) return false;
@@ -86,6 +85,7 @@ export function useOutputDevices() {
     return (
       dev.includes('cable') ||
       dev.includes('vb-audio') ||
+      dev.includes('steam streaming') ||
       dev.includes('blackhole') ||
       dev.includes('micyou')
     );

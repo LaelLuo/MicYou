@@ -27,6 +27,7 @@ import type {
   UpdateCheckResult,
   UsbModeResult,
   VBCableResult,
+  VirtualAudioResult,
 } from './types';
 
 type NoArgs = Record<string, never>;
@@ -65,6 +66,8 @@ export interface Commands {
   check_pipewire: { args: NoArgs; result: PipeWireStatus };
   check_vbcable: { args: NoArgs; result: boolean };
   install_vbcable: { args: NoArgs; result: VBCableResult };
+  check_steam_audio: { args: NoArgs; result: boolean };
+  install_steam_audio: { args: NoArgs; result: VirtualAudioResult };
   check_blackhole: { args: NoArgs; result: BlackHoleStatus };
   set_blackhole_as_input: { args: NoArgs; result: BlackHoleResult };
   restore_input_device: { args: NoArgs; result: BlackHoleResult };
@@ -102,6 +105,7 @@ export interface Commands {
 
   // About and logs
   get_app_version: { args: NoArgs; result: string };
+  take_onboarding_reset: { args: NoArgs; result: boolean };
   check_app_update: { args: { cdk: string | null }; result: UpdateCheckResult };
   get_sponsors: { args: NoArgs; result: string };
   export_log: { args: NoArgs; result: void };
@@ -130,6 +134,7 @@ export interface Commands {
   install_plugin_from_url: { args: { id: string; zipUrl: string }; result: string };
   cancel_plugin_download: { args: { id: string }; result: void };
   check_plugin_updates: { args: NoArgs; result: PluginUpdate[] };
+  get_cached_plugin_updates: { args: NoArgs; result: PluginUpdate[] | null };
   update_plugin: { args: { id: string }; result: string };
   import_plugin: { args: { source: string }; result: string };
 

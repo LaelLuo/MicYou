@@ -701,13 +701,15 @@ class AudioEngine constructor() {
                                 throw IllegalStateException(msg)
                             }
                             Logger.i("AudioEngine", "Handshake successful")
+                            val transportStr = if (transportProtocol == TransportProtocol.Tcp) "tcp" else "both"
                             val connectBytes = proto.encodeToByteArray(
                                 MessageWrapper.serializer(),
                                 MessageWrapper(connect = ConnectMessage(
-                                    sessionId,
+                                    sessionId = sessionId,
+                                    platform = CLIENT_PLATFORM,
+                                    transport = transportStr,
                                     supportsDownlink = true,
                                     supportsPlaybackRouting = true,
-                                    platform = CLIENT_PLATFORM,
                                 ))
                             )
                             out.writeInt(PACKET_MAGIC)

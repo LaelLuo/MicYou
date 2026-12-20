@@ -105,6 +105,8 @@ data class ConnectMessage(
     // Official field 2 matches upstream/master. Duplex flags start at 1000.
     @ProtoNumber(2)
     val platform: String = "",
+    @ProtoNumber(3)
+    val transport: String = "",
     @ProtoNumber(1000)
     val supportsDownlink: Boolean = false,
     @ProtoNumber(1001) val supportsPlaybackRouting: Boolean = false

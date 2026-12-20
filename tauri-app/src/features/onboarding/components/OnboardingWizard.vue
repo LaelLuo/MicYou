@@ -1,11 +1,30 @@
 <script setup lang="ts">
-import { ref } from 'vue';
+import { ref, watch } from 'vue';
 import { X } from '@lucide/vue';
 import { isWindows } from '@/shared/lib/os';
 import VirtualDeviceCard from '@/features/settings/components/VirtualDeviceCard.vue';
-defineProps<{ visible: boolean }>();
-const emit = defineEmits<{ complete: [] }>();
+
+const props = defineProps<{
+  visible: boolean;
+  forceWelcome?: boolean;
+}>();
+
+const emit = defineEmits<{
+  complete: [];
+  'set-output-device': [device: string];
+}>();
+
 const step = ref(1);
+
+watch(
+  () => props.forceWelcome,
+  (force) => {
+    if (force) {
+      step.value = 1;
+    }
+  },
+);
+
 function complete() {
   localStorage.setItem('micyou_onboarding_completed', 'true');
   emit('complete');

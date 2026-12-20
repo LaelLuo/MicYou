@@ -23,6 +23,7 @@ pub mod firewall;
 pub mod pipewire;
 pub mod resources;
 pub mod playback_route;
+pub mod steam_audio;
 pub mod terminal;
 pub mod usbmux;
 pub mod vbcable;

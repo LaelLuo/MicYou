@@ -9,7 +9,7 @@
   <a href="https://hellogithub.com/repository/LanRhyme/MicYou" target="_blank"><img src="https://abroad.hellogithub.com/v1/widgets/recommend.svg?rid=14f1a7bc70dc4b3daa2b4668200286e3&claim_uid=9B3umTywnclH56q&theme=neutral" alt="Featured｜HelloGitHub" style="width: 250px; height: 54px;" width="250" height="54" /></a>
  <a href="https://trendshift.io/repositories/25451" target="_blank"><img src="https://trendshift.io/api/badge/repositories/25451" alt="LanRhyme%2FMicYou | Trendshift" style="width: 250px; height: 55px;" width="250" height="55"/></a>
 
-  <a href="./README_zh-cn.md">简体中文</a> | <a href="./README_zh-tw.md">繁體中文</a> | <b>English</b>
+  <a href="./README_zh-cn.md">简体中文</a> | <a href="./README_zh-tw.md">繁體中文</a> | <b>English</b> | <a href="./README_ja.md">日本語</a>
 
   <a href="https://aur.archlinux.org/packages/micyou-bin"><img alt="AUR Version" src="https://img.shields.io/aur/version/micyou-bin?logo=archlinux&label=micyou-bin"></a>
   <a href="https://qm.qq.com/q/V16hPpWPKO"><img alt="QQ" src="https://img.shields.io/badge/QQ-995452107-12B7F5?style=flat&logo=qq&logoColor=white"></a>
@@ -35,10 +35,13 @@ This fork adds optional Windows-to-Android stereo playback while retaining the p
 - Run the desktop server on Windows, Linux, and macOS with a full GUI, a low-overhead CLI, or an interactive TUI dashboard.
 - Configure a processing pipeline with AI and traditional noise suppression, acoustic echo cancellation (AEC), dereverberation, equalizer, amplification, automatic gain control (AGC), and voice activity detection (VAD).
 - Inspect audio level, bitrate, latency, jitter, packet loss, and buffer status; mute or monitor incoming audio at any time.
-- Route audio through VB-CABLE on Windows, PipeWire on Linux, or BlackHole on macOS for use in calls, games, streaming, and recording apps.
+- Route audio through Steam Streaming Microphone on Windows, PipeWire on Linux, or BlackHole on macOS for use in calls, games, streaming, and recording apps.
+- The Windows installer installs Valve's Steam Streaming Microphone and configures it for microphone use (stereo 48 kHz 32-bit PCM, matching MicYou's stereo 48 kHz F32LE DSP chain; unity capture gain; exclusive mode disabled). Select **Steam Streaming Microphone** in MicYou's output device list and in the recording application.
 - Customize Material 3 interfaces with light/dark themes, dynamic colors, custom backgrounds, desktop pocket mode, system tray controls, and multiple languages.
 - Share connection, DSP, language, and theme preferences between the desktop GUI, CLI, and TUI.
 - Extend functionality with a dual-runtime plugin system (Native and WASM) and an in-app marketplace for custom DSP nodes, soundpads, and control widgets.
+- Connect hands-free: the Android client can stream on launch and retry automatically after an unexpected disconnect, with configurable attempts, intervals, and periodic retries.
+- Keep plugins current: the desktop app checks for plugin updates once in the background at startup and shows the result in Settings → Plugins.
 
 ## Screenshots
 
@@ -65,6 +68,8 @@ This fork adds optional Windows-to-Android stereo playback while retaining the p
 4. Start streaming, then select the configured virtual microphone in your call, game, streaming, or recording app.
 
 For platform-specific installation steps and troubleshooting, visit the [MicYou documentation](https://micyou.top/en/docs/quick-start).
+
+For browser connections across private networks, see [Web mode across private networks](docs/web-private-networks.md).
 
 ## Technology
 

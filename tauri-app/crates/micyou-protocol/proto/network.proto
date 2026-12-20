@@ -53,11 +53,7 @@ message ConnectMessage {
     int64 sessionId = 1;
     // Client platform: "android" or "ios". Empty for clients that predate this field.
     string platform = 2;
-    // Official field numbers 1-2 match upstream/master. Official may later
-    // append fields in 3-999. Duplex-only fields start at 1000 so those
-    // additions will not collide. This wire is not interoperable with
-    // Duplex 2.1.2, which used fields 2/3 for capability flags; upgrade
-    // the desktop and phone together.
+    string transport = 3;
     bool supportsDownlink = 1000;
     bool supportsPlaybackRouting = 1001;
 }
@@ -66,7 +62,6 @@ message DownlinkRequestMessage {
     int64 sessionId = 1;
     int64 requestId = 2;
     bool enabled = 3;
-    // 仅停止请求可携带，用于区分播放故障与用户主动关闭。
     string playbackError = 4;
 }
 
@@ -85,7 +80,6 @@ message DownlinkStateMessage {
     string routeError = 12;
 }
 
-// Negotiated desktop-to-phone PCM16 LE: 48 kHz, stereo, 20 ms / 3840 bytes.
 message DownlinkAudioMessage {
     int64 sessionId = 1;
     int64 streamId = 2;

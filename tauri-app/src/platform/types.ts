@@ -6,6 +6,7 @@
 export interface ServerPrefs {
   port: number;
   webPort: number;
+  webAllowedOrigins: string[];
   mode: string;
   bindAddress: string;
   autoBind: boolean;
@@ -144,6 +145,13 @@ export interface AecStatus {
 }
 
 export interface VBCableResult {
+  success: boolean;
+  error_type?: string | null;
+  message?: string | null;
+}
+
+/** Result of installing Valve's Steam Streaming audio driver. */
+export interface VirtualAudioResult {
   success: boolean;
   error_type?: string | null;
   message?: string | null;
